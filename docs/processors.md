@@ -31,6 +31,7 @@ Below is a list of supported processors with links to their documentation pages.
 | Metrics Transform Processor             | [metricstransformprocessor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.164.1/processor/metricstransformprocessor/README.md)         |
 | OCSF Standardization Processor          | [ocsfstandardizationprocessor](https://github.com/dynatrace/dynatrace-bindplane-otel-contrib/blob/v1.3.0/processor/ocsfstandardizationprocessor/README.md)                    |
 | Probabilistic Sampling Processor        | [probabilisticsamplerprocessor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.164.1/processor/probabilisticsamplerprocessor/README.md) |
+| Queue Batch Processor                   | [queuebatchprocessor](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.164.0/processor/queuebatchprocessor/README.md)                           |
 | Redaction Processor                     | [redactionprocessor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.164.1/processor/redactionprocessor/README.md)                       |
 | Random Failure Processor                | [randomfailureprocessor](https://github.com/dynatrace/dynatrace-bindplane-otel-contrib/blob/v1.3.0/processor/randomfailureprocessor/README.md)                                |
 | Remove Empty Values Processor           | [removeemptyvaluesprocessor](https://github.com/dynatrace/dynatrace-bindplane-otel-contrib/blob/v1.3.0/processor/removeemptyvaluesprocessor/README.md)                        |
