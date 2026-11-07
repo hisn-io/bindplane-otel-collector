@@ -259,6 +259,8 @@ replaces:
   - github.com/observiq/bindplane-otel-collector/internal/extension/opampconnectionextension => ../internal/extension/opampconnectionextension
   - github.com/observiq/bindplane-otel-collector/internal/processor/snapshotprocessor => ../internal/processor/snapshotprocessor
   - github.com/observiq/bindplane-otel-collector/internal/report => ../internal/report
+  # TEST ONLY (branch test/pebble-diskfull-v1.111.0): pebbleextension v1.2.0 with the disk-full fix.
+  - github.com/dynatrace/dynatrace-bindplane-otel-contrib/extension/pebbleextension => ../local/pebbleextension
   # Pinning replaces preserved from the legacy top-level go.mod.
   # These are not local-dev replaces — they're version pins / fork redirects
   # that must persist in release builds too.
