@@ -124,6 +124,60 @@ func TestUpdaterUpdate(t *testing.T) {
 		require.NoFileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector.service"))
 	})
 
+	t.Run("SysV init update does not need a systemd unit file", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("Service files are only generated on Linux")
+		}
+
+		installDir := t.TempDir()
+
+		installer := install_mocks.NewMockInstaller(t)
+		svc := service_mocks.NewMockService(t)
+		rollbacker := rollback_mocks.NewMockRollbacker(t)
+		monitor := state_mocks.NewMockMonitor(t)
+
+		updater := &Updater{
+			installDir:               installDir,
+			installer:                installer,
+			svc:                      svc,
+			rollbacker:               rollbacker,
+			monitor:                  monitor,
+			logger:                   zaptest.NewLogger(t),
+			installedSystemdUnitPath: filepath.Join(t.TempDir(), "missing.service"),
+			sysVInit:                 true,
+		}
+
+		svc.On("Stop").Times(1).Return(nil)
+		rollbacker.On("AppendAction", action.NewServiceStopAction(svc)).Times(1).Return()
+		rollbacker.On("Backup").Times(1).Return(nil)
+		installer.On("Install", rollbacker).Times(1).Return(nil)
+		monitor.On("MonitorForSuccess", mock.Anything, packagestate.CollectorPackageName()).Times(1).Return(nil)
+
+		err := updater.Update()
+		require.NoError(t, err)
+		require.NoFileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector.service"))
+		require.FileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector"))
+	})
+
+	t.Run("Missing systemd unit file fails before the service is stopped", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("Service files are only generated on Linux")
+		}
+
+		updater := &Updater{
+			installDir:               t.TempDir(),
+			installer:                install_mocks.NewMockInstaller(t),
+			svc:                      service_mocks.NewMockService(t),
+			rollbacker:               rollback_mocks.NewMockRollbacker(t),
+			monitor:                  state_mocks.NewMockMonitor(t),
+			logger:                   zaptest.NewLogger(t),
+			installedSystemdUnitPath: filepath.Join(t.TempDir(), "missing.service"),
+		}
+
+		err := updater.Update()
+		require.ErrorContains(t, err, "failed to generate service files")
+	})
+
 	t.Run("Service stop fails", func(t *testing.T) {
 		installDir := t.TempDir()
 
@@ -390,6 +444,39 @@ func TestGenerateLinuxServiceFiles(t *testing.T) {
 
 		// Check file permissions
 		checkFilePermissions(t, filepath.Join(installDir, "install", "observiq-otel-collector.service"), 0640)
+		checkFilePermissions(t, filepath.Join(installDir, "install", "observiq-otel-collector"), 0755)
+	})
+
+	t.Run("Missing systemd unit file fails on systemd", func(t *testing.T) {
+		installDir := t.TempDir()
+		u := &Updater{
+			installDir:               installDir,
+			logger:                   zaptest.NewLogger(t),
+			installedSystemdUnitPath: filepath.Join(t.TempDir(), "missing.service"),
+		}
+
+		err := u.generateLinuxServiceFiles()
+		require.ErrorContains(t, err, "failed to read systemd unit file")
+		require.NoFileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector.service"))
+		require.NoFileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector"))
+	})
+
+	t.Run("SysV init generates only the init.d script", func(t *testing.T) {
+		installDir := t.TempDir()
+		u := &Updater{
+			installDir: installDir,
+			logger:     zaptest.NewLogger(t),
+			// SysV init hosts have no systemd unit file to read the group from.
+			installedSystemdUnitPath: filepath.Join(t.TempDir(), "missing.service"),
+			sysVInit:                 true,
+		}
+
+		err := u.generateLinuxServiceFiles()
+		require.NoError(t, err)
+
+		require.NoFileExists(t, filepath.Join(installDir, "install", "observiq-otel-collector.service"))
+		// The init.d script is not rendered with the install directory.
+		compareFiles(t, filepath.Join(installDir, "install", "observiq-otel-collector"), filepath.Join("testdata", "observiq-otel-collector.golden"), "/opt/observiq-otel-collector")
 		checkFilePermissions(t, filepath.Join(installDir, "install", "observiq-otel-collector"), 0755)
 	})
 }

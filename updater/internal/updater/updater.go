@@ -56,6 +56,10 @@ type Updater struct {
 	// unprivileged is true when the updater runs as a non-root user. Only read
 	// on Linux, where the non-root updater never renders or installs the unit.
 	unprivileged bool
+	// sysVInit is true when the service is managed with SysV init instead of
+	// systemd. Only read on Linux. No systemd unit is installed on these
+	// hosts, so only the init.d script is generated.
+	sysVInit bool
 }
 
 // NewUpdater creates a new updater which can be used to update the installation based at
@@ -77,6 +81,7 @@ func NewUpdater(logger *zap.Logger, installDir string) (*Updater, error) {
 		installedSystemdUnitPath: DefaultSystemdUnitFilePath,
 		// Only read on Linux. On Windows, os.Getuid returns -1.
 		unprivileged: os.Getuid() != 0,
+		sysVInit:     usesSysVInit(),
 	}, nil
 }
 
@@ -111,6 +116,25 @@ func (u *Updater) generateLinuxServiceFiles() error {
 		return fmt.Errorf("create install directory: %w", err)
 	}
 
+	// The Group value is read from the installed systemd unit file, which
+	// does not exist on SysV init hosts. They only need the init.d script.
+	if u.sysVInit {
+		u.logger.Info("Skipping systemd unit file generation: the service is managed with SysV init")
+	} else if err := u.generateSystemdServiceFile(systemdServiceFilePath); err != nil {
+		return err
+	}
+
+	// #nosec G306 - init.d service file should have 0755 permissions
+	if err := os.WriteFile(initServiceFilePath, []byte(initScriptTemplate), 0755); err != nil {
+		return fmt.Errorf("write init.d script file: %w", err)
+	}
+
+	return nil
+}
+
+// generateSystemdServiceFile renders the systemd unit file to systemdServiceFilePath,
+// keeping the Group value of the installed systemd unit file.
+func (u *Updater) generateSystemdServiceFile(systemdServiceFilePath string) error {
 	// Read the Group value from the systemd unit file
 	group, err := u.readGroupFromSystemdFile()
 	if err != nil {
@@ -140,11 +164,6 @@ func (u *Updater) generateLinuxServiceFiles() error {
 	// #nosec G306 - Systemd service file should have 0640 permissions
 	if err := os.WriteFile(systemdServiceFilePath, systemdServiceContent.Bytes(), 0640); err != nil {
 		return fmt.Errorf("write systemd service file: %w", err)
-	}
-
-	// #nosec G306 - init.d service file should have 0755 permissions
-	if err := os.WriteFile(initServiceFilePath, []byte(initScriptTemplate), 0755); err != nil {
-		return fmt.Errorf("write init.d script file: %w", err)
 	}
 
 	return nil
